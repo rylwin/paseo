@@ -127,6 +127,7 @@ import {
   startPiPaseoToolBridge,
   type PiPaseoToolExtensionConfig,
 } from "./host-tools.js";
+import { preapprovedMcpTools } from "../../tool-policy.js";
 import type { PaseoToolCatalog } from "../../tools/types.js";
 import { createSessionMetricsReporter } from "../metrics.js";
 import {
@@ -327,6 +328,8 @@ interface PiMcpServerConfig {
   env?: Record<string, string>;
   url?: string;
   headers?: Record<string, string>;
+  exposure?: "hidden";
+  toolExposure?: Record<string, "direct">;
 }
 
 interface PiStartedMcpSession {
@@ -679,6 +682,51 @@ function readPiGlobalMcpConfig(env: Record<string, string> | undefined): Record<
     throw new Error(`Pi MCP config must contain a JSON object: ${globalConfigPath}`);
   }
   return globalConfig;
+}
+
+function preparePiExactMcpServers(input: {
+  cwd: string;
+  mcpEnv: Record<string, string>;
+  mcpServers: Record<string, McpServerConfig> | undefined;
+  toolPolicy: AgentSessionConfig["toolPolicy"];
+}): Record<string, PiMcpServerConfig> | undefined {
+  const grants = preapprovedMcpTools(input.toolPolicy);
+  if (grants.length === 0) return undefined;
+
+  // The native Paseo catalog is separate. Only an explicitly injected MCP server can be granted.
+  const servers = input.mcpServers ?? {};
+  for (const { server, tool } of grants) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(tool) || !Object.hasOwn(servers, server)) {
+      throw new Error("Pi requires exact MCP grants for an injected server");
+    }
+  }
+
+  const configurations = [
+    readPiGlobalMcpConfig(input.mcpEnv),
+    readPiGlobalMcpConfig({ PI_CODING_AGENT_DIR: join(input.cwd, ".pi") }),
+  ];
+  const piServers = toPiBuiltinMcpServers(servers);
+  for (const { server, tool } of grants) {
+    if (!Object.hasOwn(piServers, server)) {
+      throw new Error("Pi requires exact MCP grants for an injected server");
+    }
+    const sameNamespace = (name: string) => name.replace(/-/g, "_") === server.replace(/-/g, "_");
+    if (Object.keys(piServers).some((name) => name !== server && sameNamespace(name))) {
+      throw new Error(`Pi MCP config conflicts with injected server "${server}"`);
+    }
+    if (
+      configurations.some((configuration) => {
+        const configured = configuration.mcpServers ?? configuration["mcp-servers"];
+        return isRecord(configured) && Object.keys(configured).some(sameNamespace);
+      })
+    ) {
+      throw new Error(`Pi MCP config overrides injected server "${server}"`);
+    }
+    const config = piServers[server]!;
+    config.exposure = "hidden";
+    config.toolExposure = { ...config.toolExposure, [tool]: "direct" };
+  }
+  return piServers;
 }
 
 function createPiMcpConfigFile(
@@ -2947,6 +2995,7 @@ export class PiRpcAgentClient implements AgentClient {
       approveProjectResources: Boolean(extraArgs?.length),
       systemPrompt: composeAgentSystemPrompt(config),
       mcpServers: config.mcpServers,
+      toolPolicy: config.toolPolicy,
       paseoToolsCatalog: launchContext?.paseoTools,
       startRuntimeSession: ({ mcpConfigFile, paseoExtension }) =>
         runtime.startSession({
@@ -3015,6 +3064,7 @@ export class PiRpcAgentClient implements AgentClient {
         approveProjectResources: Boolean(extraArgs?.length),
         systemPrompt: composeAgentSystemPrompt(resumeConfig.config),
         mcpServers: resumeConfig.config.mcpServers,
+        toolPolicy: resumeConfig.config.toolPolicy,
         paseoToolsCatalog: launchContext?.paseoTools,
         startRuntimeSession: ({ mcpConfigFile, paseoExtension }) =>
           runtime.startSession(
@@ -3232,12 +3282,14 @@ export class PiRpcAgentClient implements AgentClient {
     approveProjectResources: boolean;
     systemPrompt: string | undefined;
     mcpServers: Record<string, McpServerConfig> | undefined;
+    toolPolicy: AgentSessionConfig["toolPolicy"];
     paseoToolsCatalog: PaseoToolCatalog | undefined;
     startRuntimeSession: (files: {
       mcpConfigFile: PiTempFile | null;
       paseoExtension: PiTempFile;
     }) => Promise<PiRuntimeSession>;
   }): Promise<PiStartedMcpSession> {
+    const exactMcpServers = preparePiExactMcpServers(input);
     const toolBridge = await startPiPaseoToolBridge({
       catalog: input.paseoToolsCatalog,
       logger: this.logger,
@@ -3250,6 +3302,7 @@ export class PiRpcAgentClient implements AgentClient {
         approveProjectResources: input.approveProjectResources,
         systemPrompt: input.systemPrompt,
         mcpServers: input.mcpServers,
+        exactMcpServers,
         paseoTools: toolBridge?.extensionConfig,
         startRuntimeSession: input.startRuntimeSession,
       });
@@ -3274,6 +3327,7 @@ export class PiRpcAgentClient implements AgentClient {
     approveProjectResources: boolean;
     systemPrompt: string | undefined;
     mcpServers: Record<string, McpServerConfig> | undefined;
+    exactMcpServers: Record<string, PiMcpServerConfig> | undefined;
     paseoTools: PiPaseoToolExtensionConfig | undefined;
     startRuntimeSession: (files: {
       mcpConfigFile: PiTempFile | null;
@@ -3308,7 +3362,8 @@ export class PiRpcAgentClient implements AgentClient {
       wrap: input.wrap,
       approveProjectResources: input.approveProjectResources,
     });
-    if (this.hasAdapterHint(adapterHintKey)) {
+    // A cached adapter hint must not bypass the exact grant policy or the live built-in check.
+    if (!input.exactMcpServers && this.hasAdapterHint(adapterHintKey)) {
       try {
         return await this.startAdapterSession({
           mcpServers: input.mcpServers,
@@ -3340,6 +3395,7 @@ export class PiRpcAgentClient implements AgentClient {
 
     return this.startOptimisticSession({
       mcpServers: input.mcpServers,
+      exactMcpServers: input.exactMcpServers,
       mcpEnv: input.mcpEnv,
       systemPrompt: input.systemPrompt,
       paseoTools: input.paseoTools,
@@ -3387,6 +3443,7 @@ export class PiRpcAgentClient implements AgentClient {
 
   private async startOptimisticSession(input: {
     mcpServers: Record<string, McpServerConfig>;
+    exactMcpServers?: Record<string, PiMcpServerConfig>;
     mcpEnv: Record<string, string>;
     systemPrompt: string | undefined;
     paseoTools: PiPaseoToolExtensionConfig | undefined;
@@ -3397,7 +3454,9 @@ export class PiRpcAgentClient implements AgentClient {
       paseoExtension: PiTempFile;
     }) => Promise<PiRuntimeSession>;
   }): Promise<PiStartedMcpSession> {
-    const builtin = preparePiBuiltinMcpServers(input.mcpServers);
+    const builtin = input.exactMcpServers
+      ? { servers: input.exactMcpServers, error: null }
+      : preparePiBuiltinMcpServers(input.mcpServers);
     const paseoExtension = createPiPaseoExtensionFile({
       systemPrompt: input.systemPrompt,
       mcpServers: builtin.servers,
@@ -3418,7 +3477,15 @@ export class PiRpcAgentClient implements AgentClient {
       throw error;
     }
 
-    if (commands.some(isPiMcpAdapterCommand)) {
+    const usesAdapter = commands.some(isPiMcpAdapterCommand);
+    const usesBuiltin = commands.some(isPiBuiltinMcpCommand);
+    if (input.exactMcpServers && (usesAdapter || !usesBuiltin)) {
+      await runtimeSession.close().catch(() => undefined);
+      paseoExtension.cleanup();
+      throw new Error("Pi exact MCP preapproval requires built-in MCP support");
+    }
+
+    if (usesAdapter) {
       await runtimeSession.close().catch(() => undefined);
       paseoExtension.cleanup();
       if (!input.allowAdapterRelaunch) {
@@ -3430,7 +3497,7 @@ export class PiRpcAgentClient implements AgentClient {
       return this.startAdapterSession(input);
     }
 
-    if (commands.some(isPiBuiltinMcpCommand)) {
+    if (usesBuiltin) {
       if (builtin.error) {
         await runtimeSession.close().catch(() => undefined);
         paseoExtension.cleanup();
