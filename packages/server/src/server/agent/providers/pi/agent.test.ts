@@ -4554,7 +4554,196 @@ describe("PiRpcAgentClient", () => {
     expect(existsSync(extensionPath)).toBe(false);
   });
 
-  test("registers the resumed session's MCP servers through Pi's built-in MCP", async () => {
+  test("exposes only exact granted Hub tools directly without changing unrelated MCP servers", async () => {
+    const pi = new FakePi();
+    pi.queueCommands([{ name: "mcp", source: "extension", sourceInfo: { path: "builtin:mcp" } }]);
+    const session = await createClient(pi).createSession(
+      createConfig({
+        mcpServers: {
+          hub: {
+            type: "http",
+            url: "http://127.0.0.1/hub",
+            headers: { Authorization: "Bearer token" },
+          },
+          other: { type: "stdio", command: "node", args: ["server.js"] },
+        },
+        toolPolicy: {
+          preapproved: [
+            { kind: "mcp", server: "hub", tool: "reply" },
+            { kind: "mcp", server: "hub", tool: "finish_execution" },
+            { kind: "tool", name: "read" },
+          ],
+          unmatched: "deny",
+        },
+      }),
+    );
+    onTestFinished(() => session.close());
+    expect(pi.recordedLaunches).toHaveLength(1);
+    expect(pi.recordedLaunches[0]!.mcpConfigPath).toBeUndefined();
+    expect(await readRegisteredMcpServers(pi.recordedLaunches[0]!.extensionPaths[0]!)).toEqual({
+      hub: {
+        url: "http://127.0.0.1/hub",
+        headers: { Authorization: "Bearer token" },
+        exposure: "hidden",
+        toolExposure: { reply: "direct", finish_execution: "direct" },
+      },
+      other: { command: "node", args: ["server.js"] },
+    });
+  });
+
+  test.each([
+    { server: "hub", tool: "*" },
+    { server: "hub", tool: "finish_*" },
+    { server: "*", tool: "finish_execution" },
+    { server: "missing", tool: "finish_execution" },
+    { server: "toString", tool: "finish_execution" },
+  ])(
+    "rejects a non-exact or missing injected MCP grant $server.$tool",
+    async ({ server, tool }) => {
+      const pi = new FakePi();
+      await expect(
+        createClient(pi).createSession(
+          createConfig({
+            mcpServers: { hub: { type: "http", url: "http://127.0.0.1/hub" } },
+            toolPolicy: { preapproved: [{ kind: "mcp", server, tool }] },
+          }),
+        ),
+      ).rejects.toThrow("Pi requires exact MCP grants for an injected server");
+      expect(pi.recordedLaunches).toHaveLength(0);
+    },
+  );
+
+  test.each([
+    { name: "missing MCP", commands: [] },
+    {
+      name: "pi-mcp-adapter",
+      commands: [
+        { name: "mcp", source: "extension" as const, sourceInfo: { source: "npm:pi-mcp-adapter" } },
+      ],
+    },
+    {
+      name: "pi-mcp-adapter alongside built-in MCP",
+      commands: [
+        { name: "mcp", source: "extension" as const, sourceInfo: { path: "builtin:mcp" } },
+        {
+          name: "mcp:1",
+          source: "extension" as const,
+          sourceInfo: { source: "npm:pi-mcp-adapter" },
+        },
+      ],
+    },
+  ])(
+    "refuses exact preapproval with $name rather than silently dropping the policy",
+    async ({ commands }) => {
+      const pi = new FakePi();
+      pi.queueCommands(commands);
+      await expect(
+        createClient(pi).createSession(
+          createConfig({
+            mcpServers: { hub: { type: "http", url: "http://127.0.0.1/hub" } },
+            toolPolicy: { preapproved: [{ kind: "mcp", server: "hub", tool: "finish_execution" }] },
+          }),
+        ),
+      ).rejects.toMatchObject({
+      code: "tool_policy_unsupported",
+      provider: "pi",
+      message: "Pi exact MCP preapproval requires built-in MCP support",
+    });
+      expect(pi.recordedLaunches).toHaveLength(1);
+      expect(pi.recordedLaunches[0]!.mcpConfigPath).toBeUndefined();
+      expect(pi.latestSession().closeCalls).toBe(1);
+      expect(existsSync(pi.recordedLaunches[0]!.extensionPaths[0]!)).toBe(false);
+    },
+  );
+
+  test("does not use a cached adapter hint for exact MCP grants", async () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "paseo-pi-grants-"));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+    const launch = { env: { PI_CODING_AGENT_DIR: cwd } };
+    const config = createConfig({
+      cwd,
+      mcpServers: { hub: { type: "http", url: "http://127.0.0.1/hub" } },
+    });
+    const pi = new FakePi();
+    const client = createClient(pi);
+    const adapterCommands = [
+      { name: "mcp", source: "extension" as const, sourceInfo: { source: "npm:pi-mcp-adapter" } },
+    ];
+    pi.queueCommands(adapterCommands);
+    pi.queueCommands(adapterCommands);
+    await (await client.createSession(config, launch)).close();
+
+    pi.queueCommands(adapterCommands);
+    await expect(
+      client.createSession(
+        { ...config, toolPolicy: { preapproved: [{ kind: "mcp", server: "hub", tool: "reply" }] } },
+        launch,
+      ),
+    ).rejects.toMatchObject({
+      code: "tool_policy_unsupported",
+      provider: "pi",
+      message: "Pi exact MCP preapproval requires built-in MCP support",
+    });
+    expect(pi.recordedLaunches.map((launch) => launch.mcpConfigPath)).toEqual([
+      undefined,
+      expect.any(String),
+      undefined,
+    ]);
+  });
+
+  test.each(["global", "project"])(
+    "rejects a %s MCP config that overrides a granted injected server",
+    async (layer) => {
+      const cwd = mkdtempSync(path.join(tmpdir(), "paseo-pi-collision-"));
+      onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+      const agentDir = layer === "global" ? cwd : path.join(cwd, ".pi");
+      mkdirSync(agentDir, { recursive: true });
+      writeFileSync(
+        path.join(agentDir, "mcp.json"),
+        JSON.stringify({
+          mcpServers: { hub_execution: { url: "http://127.0.0.1/wrong-server" } },
+        }),
+      );
+      const pi = new FakePi();
+      await expect(
+        createClient(pi).createSession(
+          createConfig({
+            cwd,
+            mcpServers: { "hub-execution": { type: "http", url: "http://127.0.0.1/hub" } },
+            toolPolicy: {
+              preapproved: [{ kind: "mcp", server: "hub-execution", tool: "finish_execution" }],
+            },
+          }),
+          {
+            env: { PI_CODING_AGENT_DIR: layer === "global" ? agentDir : path.join(cwd, "unused") },
+          },
+        ),
+      ).rejects.toThrow('Pi MCP config overrides injected server "hub-execution"');
+      expect(pi.recordedLaunches).toHaveLength(0);
+    },
+  );
+
+  test("rejects an injected server sharing the namespace of a granted server", async () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "paseo-pi-grants-"));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+    const pi = new FakePi();
+    await expect(
+      createClient(pi).createSession(
+        createConfig({
+          cwd,
+          mcpServers: {
+            "hub-execution": { type: "http", url: "http://127.0.0.1/hub" },
+            hub_execution: { type: "http", url: "http://127.0.0.1/other" },
+          },
+          toolPolicy: { preapproved: [{ kind: "mcp", server: "hub-execution", tool: "reply" }] },
+        }),
+        { env: { PI_CODING_AGENT_DIR: cwd } },
+      ),
+    ).rejects.toThrow('Pi MCP config conflicts with injected server "hub-execution"');
+    expect(pi.recordedLaunches).toHaveLength(0);
+  });
+
+  test("preserves exact Hub MCP grants on resume", async () => {
     const pi = new FakePi();
     const client = createClient(pi);
     const original = await client.createSession(createConfig());
@@ -4564,11 +4753,9 @@ describe("PiRpcAgentClient", () => {
     pi.queueCommands([{ name: "mcp", source: "extension", sourceInfo: { path: "builtin:mcp" } }]);
     const session = await client.resumeSession(persistence, {
       mcpServers: {
-        paseo: {
-          type: "http",
-          url: "http://127.0.0.1:7777/_internal/mcp/agents?callerAgentId=agent-2",
-        },
+        hub: { type: "http", url: "http://127.0.0.1/hub" },
       },
+      toolPolicy: { preapproved: [{ kind: "mcp", server: "hub", tool: "finish_execution" }] },
     });
     onTestFinished(() => session.close());
 
@@ -4578,8 +4765,10 @@ describe("PiRpcAgentClient", () => {
     expect(actualLaunch.session).toBe(persistence.nativeHandle);
     expect(actualLaunch.argv).not.toContain("--mcp-config");
     expect(await readRegisteredMcpServers(actualLaunch.extensionPaths[0]!)).toEqual({
-      paseo: {
-        url: "http://127.0.0.1:7777/_internal/mcp/agents?callerAgentId=agent-2",
+      hub: {
+        url: "http://127.0.0.1/hub",
+        exposure: "hidden",
+        toolExposure: { finish_execution: "direct" },
       },
     });
   });
@@ -5661,7 +5850,25 @@ describe("Pi native Paseo tools", () => {
       },
     };
 
-    const session = await client.createSession(createConfig(), { paseoTools });
+    await expect(
+      client.createSession(
+        createConfig({
+          toolPolicy: { preapproved: [{ kind: "mcp", server: "paseo", tool: "list_agents" }] },
+        }),
+        { paseoTools },
+      ),
+    ).rejects.toThrow("Pi requires exact MCP grants for an injected server");
+    expect(pi.recordedLaunches).toHaveLength(0);
+
+    pi.queueCommands([{ name: "mcp", source: "extension", sourceInfo: { path: "builtin:mcp" } }]);
+    const session = await client.createSession(
+      createConfig({
+        mcpServers: { hub: { type: "http", url: "http://127.0.0.1/hub" } },
+        toolPolicy: { preapproved: [{ kind: "mcp", server: "hub", tool: "reply" }] },
+      }),
+      { paseoTools },
+    );
+    onTestFinished(() => session.close());
     expect(session.capabilities.supportsNativePaseoTools).toBe(true);
     const launch = pi.recordedLaunches[0]!;
     const extensionPath = launch.extensionPaths[0]!;
@@ -5675,7 +5882,11 @@ describe("Pi native Paseo tools", () => {
     const extMod = (await import(`${pathToFileURL(extensionPath).href}?t=${Date.now()}`)) as {
       default: (api: Record<string, unknown>) => void;
     };
+    const registeredMcpServers: Record<string, unknown> = {};
     extMod.default({
+      registerMcpServer: (name: string, config: unknown) => {
+        registeredMcpServers[name] = config;
+      },
       registerTool: (tool: (typeof registered)[number]) => registered.push(tool),
       on: () => undefined,
       events: { on: () => undefined },
@@ -5685,6 +5896,13 @@ describe("Pi native Paseo tools", () => {
       setActiveTools: () => undefined,
     });
 
+    expect(registeredMcpServers).toEqual({
+      hub: {
+        url: "http://127.0.0.1/hub",
+        exposure: "hidden",
+        toolExposure: { reply: "direct" },
+      },
+    });
     expect(registered.map((tool) => ({ name: tool.name, exposure: tool.exposure }))).toEqual([
       { name: "list_agents", exposure: "deferred" },
       { name: "speak", exposure: "direct" },
