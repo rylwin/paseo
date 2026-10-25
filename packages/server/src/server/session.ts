@@ -56,6 +56,8 @@ import {
 import equal from "fast-deep-equal";
 import { WorkspaceSetupObservation } from "./workspace-setup-observation.js";
 import { ensureDirectory } from "./ensure-directory.js";
+import type { ConversationCalls } from "./session/conversation-call.js";
+import { createSessionCalls } from "./session/conversation-call-process.js";
 import { SessionDelivery, type OwnedSubscription } from "./session/owned-subscriptions/index.js";
 import {
   createAgentQueueBackend,
@@ -590,6 +592,7 @@ export interface SessionOptions {
     target: import("./access/index.js").AccessSessionEvictTarget,
   ) => Promise<number> | number;
   onAccessPolicyApplied?: (event: AccessPolicyAppliedEvent) => Promise<number> | number;
+  conversationCallCodexBinary?: string;
   connectedHosts?: ConnectedHosts;
   tunnelManager?: TunnelManager;
   mcpServer?: PaseoMcpServer;
@@ -1066,6 +1069,7 @@ export class Session {
   private readonly workspaceObservation: WorkspaceObservationCoordinator;
   private readonly workspaceDirectory: WorkspaceDirectory;
   private readonly voiceSessions: VoiceSessions;
+  private readonly conversationCalls: ConversationCalls | null;
   private readonly checkoutSession: CheckoutSession;
   private readonly diffSession: DiffSession;
   private readonly scheduleSession: ScheduleSession;
@@ -1156,6 +1160,14 @@ export class Session {
     this.createNetworkTunnelTicket = createNetworkTunnelTicket;
     this.clientId = clientId;
     this.authorization = new SessionAuthorization(permissions);
+    this.conversationCalls = createSessionCalls({
+      binary: options.conversationCallCodexBinary,
+      delivery: this.delivery,
+      agentManager: options.agentManager,
+      agentStorage: options.agentStorage,
+      logger: options.logger,
+      authorization: this.authorization,
+    });
 
     this.appVersion = appVersion ?? null;
     this.clientCapabilities = parseClientCapabilities(clientCapabilities);
@@ -3193,10 +3205,39 @@ export class Session {
     }
   }
 
+  private async handleConversationCall(
+    msg: Extract<
+      SessionInboundMessage,
+      { type: "conversation.call.start.request" | "conversation.call.end.request" }
+    >,
+  ): Promise<void> {
+    if (!this.conversationCalls) throw new Error("Conversation calls are not enabled on this host");
+    if (msg.type === "conversation.call.start.request") {
+      const sdp = await this.conversationCalls.start(msg);
+      this.emit({
+        type: "conversation.call.start.response",
+        payload: { requestId: msg.requestId, callId: msg.callId, agentId: msg.agentId, sdp },
+      });
+    } else {
+      await this.conversationCalls.end(msg.callId);
+      this.emit({
+        type: "conversation.call.end.response",
+        payload: { requestId: msg.requestId, callId: msg.callId },
+      });
+    }
+  }
+
   public setPermissions(permissions: readonly DaemonPermission[]): void {
     this.authorization.replacePermissions(permissions);
     this.projectIcons.clear();
     this.connectedHostSession?.revoke();
+    const canCall =
+      this.authorization.allowsPermission("workspace.write") &&
+      this.authorization.allowsPermission("workspace.read");
+    if (!canCall)
+      void this.conversationCalls
+        ?.close()
+        .catch((err) => this.sessionLogger.error({ err }, "Failed to close revoked call"));
     if (!this.authorization.allowsPermission("workspace.write")) {
       void this.delivery
         .releaseFamily("browser-host")
@@ -3850,6 +3891,9 @@ export class Session {
 
   private dispatchVoiceAndControlMessage(msg: SessionInboundMessage): Promise<void> | undefined {
     switch (msg.type) {
+      case "conversation.call.start.request":
+      case "conversation.call.end.request":
+        return this.handleConversationCall(msg);
       case "voice_audio_chunk":
       case "abort_request":
       case "audio_played":

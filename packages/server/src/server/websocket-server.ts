@@ -300,6 +300,7 @@ interface WebSocketConnectionIdentity {
 }
 
 interface WebSocketServerConfig {
+  conversationCallCodexBinary?: string;
   allowedOrigins?: Set<string>;
   hostnames?: HostnamesConfig;
   getAllowedOrigins?: () => Set<string>;
@@ -975,7 +976,7 @@ export class VoiceAssistantWebSocketServer {
     paseoHome: string,
     daemonConfigStore: DaemonConfigStore,
     mcpBaseUrl: string | null,
-    wsConfig: WebSocketServerConfig,
+    private readonly wsConfig: WebSocketServerConfig,
     workspaceAutoName: WorkspaceAutoName,
     private readonly workspaceRuntimeStore: WorkspaceRuntimeStore,
     auth?: DaemonAuthConfig,
@@ -2245,6 +2246,7 @@ export class VoiceAssistantWebSocketServer {
       getAccessCallerContext: options.getAccessCallerContext,
       onAccessSessionEvict: options.onAccessSessionEvict,
       onAccessPolicyApplied: options.onAccessPolicyApplied,
+      conversationCallCodexBinary: this.wsConfig.conversationCallCodexBinary,
       connectedHosts: this.connectedHosts,
       tunnelManager: this.tunnelManager ?? undefined,
       mcpServer: this.mcpServer,
@@ -3078,6 +3080,7 @@ export class VoiceAssistantWebSocketServer {
       ...(currentAccount ? { currentAccount } : {}),
       ...(this.serverCapabilities ? { capabilities: this.serverCapabilities } : {}),
       features: {
+        conversationCalls: this.wsConfig.conversationCallCodexBinary !== undefined,
         connectedHosts: true,
         hostMultiplexing: true,
         // COMPAT(relayProtectedSecurity): added in v0.13.0, remove gate after 2027-04-21.

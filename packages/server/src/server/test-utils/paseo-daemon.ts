@@ -21,6 +21,7 @@ interface TestPaseoDaemonOptions {
   authenticationOptions?: NonNullable<
     Parameters<typeof createPaseoDaemon>[2]
   >["authenticationOptions"];
+  conversationCallCodexBinary?: string;
   daemonVersion?: string;
   desktopManaged?: boolean;
   downloadTokenTtlMs?: number;
@@ -205,6 +206,7 @@ async function prepareTestDaemonConfig(
   const listenPort = options.listenPort ?? 0;
   const config: PaseoDaemonConfig = {
     listen: `${listenHost}:${listenPort}`,
+    conversationCallCodexBinary: options.conversationCallCodexBinary,
     paseoHome,
     daemonVersion: options.daemonVersion,
     desktopManaged: options.desktopManaged,

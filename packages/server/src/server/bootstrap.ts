@@ -396,6 +396,7 @@ export type DaemonLifecycleIntent =
     };
 
 export interface PaseoDaemonConfig {
+  conversationCallCodexBinary?: string;
   listen: string;
   paseoHome: string;
   daemonVersion?: string;
@@ -2299,6 +2300,7 @@ async function assemblePaseoDaemon({
                 startPaused: true,
                 workspaceFileObserver,
                 projectConfigStore,
+                conversationCallCodexBinary: config.conversationCallCodexBinary,
               },
               workspaceAutoName,
               workspaceRuntimeStore,
