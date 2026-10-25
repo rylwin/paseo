@@ -16,6 +16,11 @@ const patchedPackages = [
     nodeModulesPath: "node_modules/expo-router",
     patchPrefix: "expo-router+",
   },
+  // Explicit peer identity for native call ownership; no reflection or JS-private field access.
+  {
+    nodeModulesPath: "node_modules/react-native-webrtc",
+    patchPrefix: "react-native-webrtc+",
+  },
   // Expose the existing handset fallback setter without overriding automatic headset priority.
   {
     nodeModulesPath: "node_modules/react-native-incall-manager",
