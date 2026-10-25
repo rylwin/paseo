@@ -10,6 +10,7 @@ const withAndroidSplashWindowBackground = require("./plugins/with-android-splash
 const withAndroidTransparentNavigationBar = require("./plugins/with-android-transparent-navigation-bar");
 const withFdroidAutolinking = require("./plugins/with-fdroid-autolinking");
 const withPasteInput = require("./plugins/with-paste-input");
+const withForegroundCallAudio = require("./plugins/with-foreground-call-audio");
 const withAndroidScroll = require("./modules/paseo-scroll/app.plugin");
 const withAndroidDisplayMetrics = require("./modules/paseo-display-metrics/app.plugin");
 const withAndroidSavedState = require("./modules/paseo-saved-state/app.plugin");
@@ -198,6 +199,7 @@ module.exports = ({ config } = {}) => {
       "./modules/paseo-hardware-keyboard/app.plugin",
       "expo-router",
       withPasteInput,
+      withForegroundCallAudio,
       withAndroidScroll,
       withAndroidDisplayMetrics,
       withAndroidSavedState,

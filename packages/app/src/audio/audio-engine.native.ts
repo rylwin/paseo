@@ -2,7 +2,9 @@ import type { AudioEngine, AudioEngineCallbacks, AudioEngineOptions } from "./au
 
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 import { playFile } from "./file-playback";
+import { nativeMicrophoneOwner } from "./microphone-owner";
 import { createNativeAudioEngine, type NativeAudioEngineDeps } from "./native-audio-engine";
 
 // AVPlayer needs a file extension to recognize local encoded audio on iOS.
@@ -56,5 +58,13 @@ export function createAudioEngine(
   options?: AudioEngineOptions,
 ): AudioEngine {
   const native: NativeAudioEngineDeps["native"] = require("@getpaseo/expo-two-way-audio");
-  return createNativeAudioEngine({ native, playEncodedAudio }, callbacks, options);
+  return createNativeAudioEngine(
+    {
+      native,
+      playEncodedAudio,
+      microphoneOwner: Platform.OS === "android" ? nativeMicrophoneOwner : undefined,
+    },
+    callbacks,
+    options,
+  );
 }
