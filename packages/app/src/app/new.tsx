@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { CallDemoScreen } from "@/components/call-demo/call-demo-screen";
+import { isCallPreviewEnabled } from "@/components/call-demo/call-demo-state";
 import { HostRouteBootstrapBoundary } from "@/components/host-route-bootstrap-boundary";
 import {
   ComposerEditingScope,
@@ -13,7 +14,13 @@ import { buildNewWorkspaceDraftKey } from "@/stores/draft-keys";
 const NEW_WORKSPACE_SESSIONS_KEY = "new-workspace";
 
 export default function NewWorkspaceRoute() {
-  if (__DEV__ && process.env.EXPO_PUBLIC_CALL_UI_DEMO === "1") {
+  if (
+    isCallPreviewEnabled(
+      __DEV__,
+      process.env.EXPO_PUBLIC_CALL_UI_DEMO,
+      process.env.EXPO_PUBLIC_CALL_LIVE,
+    )
+  ) {
     return <CallDemoScreen />;
   }
   return <NewWorkspaceRouteContent />;
