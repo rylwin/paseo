@@ -16,6 +16,11 @@ const patchedPackages = [
     nodeModulesPath: "node_modules/expo-router",
     patchPrefix: "expo-router+",
   },
+  // Expose the existing handset fallback setter without overriding automatic headset priority.
+  {
+    nodeModulesPath: "node_modules/react-native-incall-manager",
+    patchPrefix: "react-native-incall-manager+",
+  },
   // Backport for expo-modules-core 57.0.23: https://github.com/expo/expo/pull/49634.
   // Also retain in-flight picker callbacks across same-process Activity recreation (#7557).
   // Remove when the installed Expo SDK includes both Activity recreation fixes.
