@@ -47,6 +47,7 @@ import {
   useImperativeHandle,
   memo,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -553,6 +554,7 @@ function resolveMessageInputPassthroughAction(
 }
 
 interface ComposerProps {
+  conversationCallAction?: ReactNode;
   agentId: string;
   serverId: string;
   workspaceId?: string | null;
@@ -901,6 +903,7 @@ const ComposerContent = memo(ComposerContentImpl);
 
 // oxlint-disable-next-line complexity
 function ComposerContentImpl({
+  conversationCallAction,
   agentId,
   serverId,
   workspaceId,
@@ -1953,11 +1956,13 @@ function ComposerContentImpl({
     ],
   );
 
+  // Calls stay in the toolbar; the trailing disc remains owned by MessageInput.
   const showsUsage = mode.showUsage;
   const beforeVoiceContent = useMemo(
     () =>
       hasAgent && showsUsage ? (
         <View style={styles.contextWindowMeterSlot}>
+          {conversationCallAction}
           <ContextWindowMeter
             serverId={serverId}
             agentId={agentId}
@@ -1979,6 +1984,7 @@ function ComposerContentImpl({
       agentState.totalCostUsd,
       agentState.sessionMetrics,
       controlSizing,
+      conversationCallAction,
     ],
   );
 

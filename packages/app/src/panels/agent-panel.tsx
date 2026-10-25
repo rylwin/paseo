@@ -30,6 +30,7 @@ import { useStoreWithEqualityFn } from "zustand/traditional";
 import { useAgentStreamTail } from "@/agent-stream/use-agent-stream-tail";
 import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view";
 import { CHAT_COLUMN_RAIL_DATASET, ChatColumnRailSurface } from "@/chat-rail";
+import { ConversationCallAction } from "@/conversation-call/context";
 import { ArchivedAgentCallout } from "@/components/archived-agent-callout";
 import { ComposerDock } from "@/composer/dock";
 import { FileDropZone } from "@/components/file-drop/file-drop-zone";
@@ -1922,6 +1923,7 @@ interface AgentComposerSurfaceProps {
   attachmentScopeKeys?: readonly string[];
   onOpenWorkspaceAttachment?: (attachment: WorkspaceComposerAttachment) => void;
   autoFocus: boolean;
+  conversationCallAction?: ReactNode;
   inputMode?: ComposerInputMode;
   placeholder?: string;
 }
@@ -1943,6 +1945,7 @@ function AgentComposer({
   attachmentScopeKeys,
   onOpenWorkspaceAttachment,
   autoFocus,
+  conversationCallAction,
   inputMode,
   placeholder,
 }: AgentComposerProps & AgentComposerSurfaceProps) {
@@ -1980,6 +1983,7 @@ function AgentComposer({
         onComposerHeightChange={onComposerHeightChange}
         onMessageSent={onMessageSent}
         onClientSlashCommand={onClientSlashCommand}
+        conversationCallAction={conversationCallAction}
         inputMode={inputMode}
         placeholder={placeholder}
         isCompactLayout={isCompactComposerLayout}
@@ -2061,6 +2065,7 @@ function PaneAgentComposer(props: AgentComposerProps) {
       onClientSlashCommand={handleClientSlashCommand}
       attachmentScopeKeys={attachmentScopeKeys}
       onOpenWorkspaceAttachment={handleOpenWorkspaceAttachment}
+      conversationCallAction={<ConversationCallAction serverId={serverId} agentId={agentId} />}
       autoFocus
     />
   );
