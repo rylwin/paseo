@@ -126,6 +126,7 @@ import {
   waitForSidebarHydration,
   workspaceDeckEntryLocator,
 } from "../support/helpers/workspace-ui";
+import { createAgentTabFromMenu } from "../support/helpers/workspace-tabs";
 
 const MINIMAL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -656,6 +657,20 @@ test("closing compact panels keeps the composer unfocused and preserves its draf
   } finally {
     await agent.cleanup();
   }
+});
+
+test("an empty new chat offers voice mode before its first message", async ({
+  page,
+  withWorkspace,
+}, testInfo) => {
+  const workspace = await withWorkspace();
+  await workspace.navigateTo();
+  await createAgentTabFromMenu(page);
+  await expectComposerText(page, "");
+  await expect(
+    page.getByRole("button", { name: "Enable Voice mode", exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("empty-chat-voice-mode.png") });
 });
 
 test.describe("Composer whitespace, fullscreen, and viewport", () => {
