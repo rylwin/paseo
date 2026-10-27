@@ -127,7 +127,7 @@ import {
   startPiPaseoToolBridge,
   type PiPaseoToolExtensionConfig,
 } from "./host-tools.js";
-import { preapprovedMcpTools } from "../../tool-policy.js";
+import { preapprovedMcpTools, ToolPolicyUnsupportedError } from "../../tool-policy.js";
 import type { PaseoToolCatalog } from "../../tools/types.js";
 import { createSessionMetricsReporter } from "../metrics.js";
 import {
@@ -3482,7 +3482,10 @@ export class PiRpcAgentClient implements AgentClient {
     if (input.exactMcpServers && (usesAdapter || !usesBuiltin)) {
       await runtimeSession.close().catch(() => undefined);
       paseoExtension.cleanup();
-      throw new Error("Pi exact MCP preapproval requires built-in MCP support");
+      throw new ToolPolicyUnsupportedError(
+        PI_PROVIDER,
+        "Pi exact MCP preapproval requires built-in MCP support",
+      );
     }
 
     if (usesAdapter) {

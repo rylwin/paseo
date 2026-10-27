@@ -1,6 +1,18 @@
 import type { McpToolRef, ToolPolicy, ToolRef } from "@getpaseo/protocol/agent-types";
 import type { AgentPermissionRequest, AgentPermissionResponse } from "./agent-sdk-types.js";
 
+export class ToolPolicyUnsupportedError extends Error {
+  readonly code = "tool_policy_unsupported" as const;
+
+  constructor(
+    readonly provider: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ToolPolicyUnsupportedError";
+  }
+}
+
 // Never blank: some providers abort the turn on a refusal that carries no message.
 const DEFAULT_DENY_MESSAGE =
   "This request was refused automatically: no person is available to approve tools or answer questions. Do not ask. Continue without this tool call, or do the work another way that needs no approval.";
