@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { AudioEngineCallbacks } from "./audio-engine-types";
+import { AudioCaptureStartError, type AudioEngineCallbacks } from "./audio-engine-types";
+import { createMicrophoneOwner } from "./microphone-owner";
 import { createNativeAudioEngine, type NativeAudioEngineDeps } from "./native-audio-engine";
 
 // In-memory stand-in for `@getpaseo/expo-two-way-audio`, matching its iOS and Android modules:
@@ -56,6 +57,7 @@ function fakeTwoWayAudio({
     native,
     calls,
     hasEngine: () => engine !== null,
+    isRecording: () => engine?.recording ?? false,
     sessionActive: () => engine?.sessionActive ?? false,
   };
 }
@@ -184,5 +186,132 @@ test("a failed native permission request retains the permission reason and origi
     cause: permissionRequestError,
   });
   expect(fake.hasEngine()).toBe(false);
+  await engine.destroy();
+});
+
+function holdTransition<T>(transition: () => T | Promise<T>) {
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  return {
+    entered: entered.promise,
+    finish: gate.resolve,
+    async run() {
+      entered.resolve();
+      await gate.promise;
+      return transition();
+    },
+  };
+}
+
+test.each([
+  ["stopCapture", "conversation", "Capture cancelled"],
+  ["destroy", "dictation", "Audio engine destroyed"],
+] as const)(
+  "%s during native %s open retains exclusive ownership through close",
+  async (action, captureMode, error) => {
+    const fake = fakeTwoWayAudio();
+    const microphoneOwner = createMicrophoneOwner();
+    const engineDeps = { ...deps(fake.native), microphoneOwner };
+    const engine = createNativeAudioEngine(engineDeps, recordingCallbacks, { captureMode });
+    const contender = createNativeAudioEngine(engineDeps, recordingCallbacks);
+    const { startDictation, toggleRecording } = fake.native;
+    const opening = holdTransition(() =>
+      captureMode === "dictation" ? startDictation() : toggleRecording(true),
+    );
+    const closing = holdTransition(() => toggleRecording(false));
+    fake.native.startDictation = opening.run;
+    fake.native.toggleRecording = (value) => (value ? opening.run() : closing.run());
+
+    const started = engine.startCapture();
+    await opening.entered;
+    await expect(contender.initialize()).rejects.toThrow("Microphone is in use");
+
+    const rejected = expect(started).rejects.toThrow(error);
+    const ending = engine[action]();
+    await expect(contender.startCapture()).rejects.toThrow("Microphone is in use");
+    expect(fake.calls.tearDown).toBe(0);
+    opening.finish();
+
+    await closing.entered;
+    expect(fake.isRecording()).toBe(true);
+    await expect(contender.startCapture()).rejects.toThrow("Microphone is in use");
+    expect(fake.calls.tearDown).toBe(0);
+    closing.finish();
+    await ending;
+    await rejected;
+
+    expect(fake.isRecording()).toBe(false);
+    expect(fake.sessionActive()).toBe(false);
+    expect(fake.calls.tearDown).toBe(action === "destroy" ? 1 : 0);
+    fake.native.toggleRecording = toggleRecording;
+    await contender.startCapture();
+    expect(fake.isRecording()).toBe(true);
+    await contender.destroy();
+    await engine.destroy();
+  },
+);
+
+test("destroy waits for an active capture's pending close before teardown or ownership handoff", async () => {
+  const fake = fakeTwoWayAudio();
+  const microphoneOwner = createMicrophoneOwner();
+  const engineDeps = { ...deps(fake.native), microphoneOwner };
+  const engine = createNativeAudioEngine(engineDeps, recordingCallbacks);
+  const contender = createNativeAudioEngine(engineDeps, recordingCallbacks);
+  const { toggleRecording } = fake.native;
+  const closing = holdTransition(() => toggleRecording(false));
+  let closes = 0;
+  fake.native.toggleRecording = (value) => {
+    if (value) return toggleRecording(true);
+    closes++;
+    return closing.run();
+  };
+
+  await engine.startCapture();
+  const stopping = engine.stopCapture();
+  await closing.entered;
+  const destroying = engine.destroy();
+  await expect(contender.initialize()).rejects.toThrow("Microphone is in use");
+  expect(fake.isRecording()).toBe(true);
+  expect(fake.calls.tearDown).toBe(0);
+  closing.finish();
+  await Promise.all([stopping, destroying]);
+
+  expect(closes).toBe(1);
+  expect(fake.calls.tearDown).toBe(1);
+  await contender.startCapture();
+  await contender.destroy();
+});
+
+test("concurrent starts share one async native open and preserve its failure for both callers", async () => {
+  const fake = fakeTwoWayAudio();
+  const microphoneOwner = createMicrophoneOwner();
+  const engine = createNativeAudioEngine(
+    { ...deps(fake.native), microphoneOwner },
+    recordingCallbacks,
+    {
+      captureMode: "dictation",
+    },
+  );
+  const error = new AudioCaptureStartError("noMicrophone", "No microphone was found.");
+  const { startDictation } = fake.native;
+  const opening = holdTransition(() => {
+    throw error;
+  });
+  let opens = 0;
+  fake.native.startDictation = () => {
+    opens++;
+    return opening.run();
+  };
+
+  const first = expect(engine.startCapture()).rejects.toBe(error);
+  await opening.entered;
+  const second = expect(engine.startCapture()).rejects.toBe(error);
+  opening.finish();
+  await Promise.all([first, second]);
+  expect(opens).toBe(1);
+
+  fake.native.startDictation = startDictation;
+  await engine.startCapture();
+  expect(fake.isRecording()).toBe(true);
   await engine.destroy();
 });
