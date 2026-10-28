@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { resolveInlineComposerCapacity } from "./internal/capacity";
@@ -33,6 +34,7 @@ export function ComposerDock({
   centered = false,
   fullscreen = false,
 }: ComposerDockProps) {
+  const insets = useSafeAreaInsets();
   // The fullscreen frame re-measures when the surface's width changes. Inline, nothing reads the
   // width, and holding it would re-render the dock at every step of a sidebar resize, so `width`
   // is null until the dock is fullscreen.
@@ -80,7 +82,11 @@ export function ComposerDock({
       </View>
     </View>
   ) : (
-    <View ref={surfaceRef} style={styles.surface} onLayout={measureViewport}>
+    <View
+      ref={surfaceRef}
+      style={[styles.surface, { paddingBottom: insets.bottom }]}
+      onLayout={measureViewport}
+    >
       <View style={styles.content}>{content}</View>
       <View
         style={
