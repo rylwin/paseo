@@ -315,13 +315,12 @@ export function ConversationCallAction({
     label = snapshot.phase === "connecting" ? "Cancel call" : "End call";
     icon = snapshot.phase === "connecting" ? connectingPhoneIcon : livePhoneIcon;
   }
+  const tooltip = isTarget && snapshot.phase === "connecting" ? connectingCallTooltip : undefined;
   return (
     <View style={styles.controls}>
       <ToolbarButton
         label={label}
-        tooltip={
-          isTarget && snapshot.phase === "connecting" ? "Connecting... Cancel call" : undefined
-        }
+        tooltip={tooltip}
         selected={isTarget}
         aria-pressed={isTarget}
         testID="conversation-call-start"
@@ -494,3 +493,5 @@ const styles = StyleSheet.create((theme) => ({
   composerAction: toolbarSlot(),
   touchTarget: { minWidth: theme.spacing[12], minHeight: theme.spacing[12] },
 }));
+
+const connectingCallTooltip = <Text style={styles.identityText}>Connecting... Cancel call</Text>;

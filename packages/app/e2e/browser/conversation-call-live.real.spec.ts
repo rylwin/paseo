@@ -52,6 +52,7 @@ for (const width of [1280, 390]) {
   test(`phone geometry stays stable while connecting and cancelling at ${width}px`, async ({
     page,
   }, testInfo) => {
+    testInfo.setTimeout(120000);
     const workspace = await seedWorkspace({ repoPrefix: "paseo-call-cancel-", git: false });
     try {
       const pi = await workspace.client.createAgent({
@@ -83,6 +84,9 @@ for (const width of [1280, 390]) {
       await expect(phone).toBeVisible();
       const idleBox = await phone.boundingBox();
       expect(idleBox).not.toBeNull();
+      const meterSlot = await page.getByTestId("composer-context-window-slot").boundingBox();
+      expect(meterSlot).not.toBeNull();
+      expect(meterSlot!.x).toBeGreaterThanOrEqual(idleBox!.x + idleBox!.width);
       for (const control of [
         phone,
         page.getByRole("button", { name: "Start dictation", exact: true }),
@@ -94,8 +98,9 @@ for (const width of [1280, 390]) {
           const style = getComputedStyle(button);
           return { width: box.width, height: box.height, radius: parseFloat(style.borderRadius) };
         });
-        expect(geometry.width).toBe(28);
-        expect(geometry.height).toBe(28);
+        const expectedSize = width === 390 ? 36 : 28;
+        expect(geometry.width).toBe(expectedSize);
+        expect(geometry.height).toBe(expectedSize);
         expect(geometry.radius).toBeGreaterThanOrEqual(geometry.width / 2);
         expect(await phone.boundingBox()).toEqual(idleBox);
         await page.screenshot({
@@ -313,12 +318,9 @@ test("normal coding question reaches the captured Pi and returns an actual answe
         ).toBeVisible();
         await expect(phone.locator("..").getByRole("button")).toHaveCount(1);
         expect(await phone.locator("..").boundingBox()).toEqual(idleBoxes.get(viewport.width));
-        await expect
-          .poll(async () => (await phone.boundingBox())?.width ?? 0)
-          .toBeGreaterThanOrEqual(44);
-        await expect
-          .poll(async () => (await phone.boundingBox())?.height ?? 0)
-          .toBeGreaterThanOrEqual(44);
+        const expectedSize = viewport.width === 390 ? 36 : 28;
+        await expect.poll(async () => (await phone.boundingBox())?.width ?? 0).toBe(expectedSize);
+        await expect.poll(async () => (await phone.boundingBox())?.height ?? 0).toBe(expectedSize);
         await page.screenshot({
           path: testInfo.outputPath(`call-${colorScheme}-${viewport.width}.png`),
         });

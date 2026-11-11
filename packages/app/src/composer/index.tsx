@@ -1964,19 +1964,25 @@ function ComposerContentImpl({
   const showsUsage = mode.showUsage;
   const beforeVoiceContent = useMemo(
     () =>
-      hasAgent && showsUsage ? (
-        <View style={styles.contextWindowMeterSlot}>
-          {conversationCallAction}
-          <ContextWindowMeter
-            serverId={serverId}
-            agentId={agentId}
-            maxTokens={agentState.contextWindowMaxTokens}
-            usedTokens={agentState.contextWindowUsedTokens}
-            totalCostUsd={agentState.totalCostUsd}
-            sessionMetrics={agentState.sessionMetrics}
-            toolbarRing={TOOLBAR_RINGS[controlSizing]}
-          />
-        </View>
+      hasAgent ? (
+        <>
+          {conversationCallAction ? (
+            <View style={styles.rightControls}>{conversationCallAction}</View>
+          ) : null}
+          {showsUsage ? (
+            <View testID="composer-context-window-slot" style={styles.contextWindowMeterSlot}>
+              <ContextWindowMeter
+                serverId={serverId}
+                agentId={agentId}
+                maxTokens={agentState.contextWindowMaxTokens}
+                usedTokens={agentState.contextWindowUsedTokens}
+                totalCostUsd={agentState.totalCostUsd}
+                sessionMetrics={agentState.sessionMetrics}
+                toolbarRing={TOOLBAR_RINGS[controlSizing]}
+              />
+            </View>
+          ) : null}
+        </>
       ) : null,
     [
       hasAgent,
