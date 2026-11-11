@@ -25,7 +25,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
+import { CONTROL_HEIGHTS, toolbarSlot } from "@/components/ui/control-geometry";
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { isWeb } from "@/constants/platform";
@@ -48,7 +48,7 @@ import {
 import { createCallMedia, supportsCalls } from "./media";
 
 const CallContext = createContext<ConversationCallController | null>(null);
-const NATIVE_STRIP_HEIGHT = CONTROL_HEIGHTS.compact + 2 * SPACING[1] + BORDER_WIDTH[1];
+const NATIVE_STRIP_HEIGHT = CONTROL_HEIGHTS.sm.xs + 2 * SPACING[1] + BORDER_WIDTH[1];
 const ThemedMic = withUnistyles(Mic, (theme) => ({
   color: theme.colors.foreground,
   size: theme.iconSize.md,
@@ -491,6 +491,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  composerAction: { width: CONTROL_HEIGHTS.tight, height: CONTROL_HEIGHTS.tight },
+  composerAction: toolbarSlot(),
   touchTarget: { minWidth: theme.spacing[12], minHeight: theme.spacing[12] },
 }));

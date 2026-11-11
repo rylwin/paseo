@@ -95,7 +95,7 @@ async function runGeneration(
       unsubscribe = session.onEvent((event) => {
         if (event.type === "process_exit") reject(new Error("Briefing process ended"));
         if (event.type === "agent_end" && !event.willRetry) {
-          void session.getMessages().then((messages) => {
+          void session.getHistory().then(({ messages }) => {
             const answer = messages.findLast((message) => message.role === "assistant");
             if (
               !answer ||
