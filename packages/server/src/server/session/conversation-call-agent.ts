@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import type { AgentManager } from "../agent/agent-manager.js";
 import type { AgentStorage } from "../agent/agent-storage.js";
+import type { AgentMessageDelivery } from "../agent/agent-messages/index.js";
 import { sendPromptToAgent } from "../agent/agent-prompt.js";
 import type { CallAgent } from "./conversation-call.js";
 import { conversationHistory } from "./conversation-call-history.js";
@@ -9,6 +10,7 @@ interface Dependencies {
   agentId: string;
   agentManager: AgentManager;
   agentStorage: AgentStorage;
+  agentMessages: Pick<AgentMessageDelivery, "sendDirect">;
   allows(): boolean;
   logger: Logger;
 }
@@ -67,6 +69,7 @@ export async function resolveCallAgent(dependencies: Dependencies): Promise<Call
         await sendPromptToAgent({
           agentManager,
           agentStorage,
+          agentMessages: dependencies.agentMessages,
           agentId,
           prompt: instruction,
           activeTurnBehavior: "steer",

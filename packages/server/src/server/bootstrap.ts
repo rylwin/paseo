@@ -2,6 +2,7 @@ import { createRealpathAwarePathMatcher } from "../utils/path.js";
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
 import { sendPromptToAgent, unarchiveAgentState } from "./agent/agent-prompt.js";
+import type { AgentMessageDelivery } from "./agent/agent-messages/index.js";
 import { createChangeRequestWatches } from "./agent/change-request-watches/index.js";
 import { createIdleRuntimeCleanup } from "./agent/idle-runtime-cleanup/index.js";
 import {
@@ -492,6 +493,7 @@ export interface PaseoDaemon {
   getListenTarget(): ListenTarget | null;
   getOwnerEndpoint(): string | undefined;
   getServerId(): string;
+  getAgentMessages(): Pick<AgentMessageDelivery, "sendDirect">;
 }
 
 export interface PaseoDaemonDependencies {
@@ -866,6 +868,10 @@ async function assemblePaseoDaemon({
     appBaseUrl = typeof value === "string" ? value : "https://app.paseo.sh";
   });
   let wsServer: VoiceAssistantWebSocketServer | null = null;
+  function getAgentMessages(): AgentMessageDelivery {
+    if (!wsServer) throw new Error("Daemon is not accepting agent messages");
+    return wsServer.agentMessages;
+  }
   let scriptHealthMonitor!: ScriptHealthMonitor;
   const emitScriptStatus = createScriptStatusEmitter({
     sessions: () =>
@@ -1863,10 +1869,7 @@ async function assemblePaseoDaemon({
   ): PaseoToolHostDependencies => ({
     changeRequestWatches,
     agentSubscriptions: () => agentSubscriptions,
-    agentMessages: () => {
-      if (!wsServer) throw new Error("Daemon is not accepting agent messages");
-      return wsServer.agentMessages;
-    },
+    agentMessages: getAgentMessages,
     serverId,
     hosts: () => {
       if (!wsServer) throw new Error("Daemon is not accepting host operations");
@@ -2622,6 +2625,7 @@ async function assemblePaseoDaemon({
     getListenTarget: () => boundListenTarget,
     getOwnerEndpoint: () => ownerListener?.endpoint,
     getServerId: () => serverId,
+    getAgentMessages,
   };
 }
 

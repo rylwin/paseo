@@ -1166,6 +1166,7 @@ export class Session {
       delivery: this.delivery,
       agentManager: options.agentManager,
       agentStorage: options.agentStorage,
+      agentMessages: options.agentMessages,
       logger: options.logger,
       authorization: this.authorization,
     });

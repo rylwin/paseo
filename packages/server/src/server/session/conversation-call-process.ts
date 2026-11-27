@@ -6,6 +6,7 @@ import { ConversationCalls, type CallProviderOptions } from "./conversation-call
 import { resolveCallAgent } from "./conversation-call-agent.js";
 import type { AgentManager } from "../agent/agent-manager.js";
 import type { AgentStorage } from "../agent/agent-storage.js";
+import type { AgentMessageDelivery } from "../agent/agent-messages/index.js";
 import type { SessionAuthorization } from "../authorization/index.js";
 import type { SessionDelivery } from "./owned-subscriptions/index.js";
 import type { ProviderSnapshotManager } from "../agent/provider-snapshot-manager.js";
@@ -18,6 +19,7 @@ interface SessionCallsOptions {
   delivery: SessionDelivery;
   agentManager: AgentManager;
   agentStorage: AgentStorage;
+  agentMessages: Pick<AgentMessageDelivery, "sendDirect">;
   authorization: SessionAuthorization;
   providerSnapshotManager: Pick<ProviderSnapshotManager, "listProviders">;
   logger: pino.Logger;
@@ -33,6 +35,7 @@ export function createSessionCalls(options: SessionCallsOptions): ConversationCa
         agentId,
         agentManager: options.agentManager,
         agentStorage: options.agentStorage,
+        agentMessages: options.agentMessages,
         logger: options.logger,
         allows: () =>
           options.authorization.allowsPermission("workspace.write") &&

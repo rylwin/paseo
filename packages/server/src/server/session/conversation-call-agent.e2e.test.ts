@@ -50,6 +50,7 @@ async function preservesPiWork(ending: "hangup" | "idle expiry") {
       agentId: pi.id,
       agentManager: host.daemon.agentManager,
       agentStorage: host.daemon.agentStorage,
+      agentMessages: host.daemon.getAgentMessages(),
       allows: () => true,
       logger: pino({ level: "silent" }),
     });
@@ -203,6 +204,7 @@ test("reads an existing answer while a real Pi request observation remains pendi
       agentId: pi.id,
       agentManager: host.daemon.agentManager,
       agentStorage: host.daemon.agentStorage,
+      agentMessages: host.daemon.getAgentMessages(),
       allows: () => true,
       logger: pino({ level: "silent" }),
     });
@@ -270,6 +272,7 @@ test("binds only an eligible live Pi under the caller's current workspace author
       agentId,
       agentManager: host.daemon.agentManager,
       agentStorage: host.daemon.agentStorage,
+      agentMessages: host.daemon.getAgentMessages(),
       allows: () => allowed,
       logger: pino({ level: "silent" }),
     });
