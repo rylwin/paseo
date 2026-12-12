@@ -11,7 +11,7 @@ for (const width of [1440, 390]) {
     await hideDeveloperToasts(page);
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(`http://localhost:${process.env.E2E_METRO_PORT}/open-project`);
+    await page.goto(`http://localhost:${process.env.E2E_METRO_PORT}/new`);
     await expect(page.getByText("Call UI demo", { exact: true })).toBeVisible();
     await expect(page.getByText("Connecting...", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Toggle simulation scenarios" }).click();

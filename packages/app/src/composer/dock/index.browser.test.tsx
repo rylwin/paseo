@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { SPACING } from "@/styles/theme";
 import { ComposerDock } from "./index";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -53,6 +54,6 @@ it.each(SAFE_AREAS)(
         const send = container.querySelector("button")!.getBoundingClientRect();
         return send.bottom - container.getBoundingClientRect().bottom;
       })
-      .toBeCloseTo(-insets.bottom, 4);
+      .toBeCloseTo(-SPACING[4] - insets.bottom, 4);
   },
 );

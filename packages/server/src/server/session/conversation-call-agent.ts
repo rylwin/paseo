@@ -39,7 +39,7 @@ export async function resolveCallAgent(dependencies: Dependencies): Promise<Call
       return agentManager.subscribe(
         (event) => {
           if (
-            event.type === "timeline_replacement" ||
+            event.type === "timeline_retirement" ||
             (event.type === "agent_state" && event.agent.lifecycle !== "running") ||
             (event.type === "agent_stream" &&
               event.event.type === "timeline" &&
@@ -101,12 +101,26 @@ export async function resolveCallAgent(dependencies: Dependencies): Promise<Call
       signal.throwIfAborted();
       await resolveCallAgent(dependencies);
       signal.throwIfAborted();
-      const epoch = agentManager.fetchTimeline(agentId, { limit: 1 }).epoch;
+      const before = await agentManager.getLoadedTimelineHead(agentId);
+      if (!before) throw new Error("Pi timeline is unavailable");
       const rows = await agentManager.getTimelineRows(agentId);
+      const after = await agentManager.getLoadedTimelineHead(agentId);
       await resolveCallAgent(dependencies);
       signal.throwIfAborted();
-      if (agentManager.fetchTimeline(agentId, { limit: 1 }).epoch !== epoch)
+      if (
+        !after ||
+        after.epoch !== before.epoch ||
+        after.retirementCount !== before.retirementCount ||
+        after.activeSegmentStartSeq !== before.activeSegmentStartSeq
+      ) {
         throw new Error("Pi timeline changed during read");
+      }
+      // SQLite keeps the epoch across rewinds; a cursor still must not cross a retirement.
+      const epoch = JSON.stringify([
+        before.epoch,
+        before.retirementCount,
+        before.activeSegmentStartSeq,
+      ]);
       return { ...conversationHistory(rows, input), epoch };
     },
     async status(signal) {

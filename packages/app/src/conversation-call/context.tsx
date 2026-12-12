@@ -12,20 +12,18 @@ import { Platform, Text, View, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  Phone,
-  PhoneOutgoing,
-  Mic,
-  MicOff,
-  PhoneOff,
-  Volume2,
-  Smartphone,
-  Headphones,
-} from "lucide-react-native";
+import Phone from "lucide-react-native/icons/phone";
+import PhoneOutgoing from "lucide-react-native/icons/phone-outgoing";
+import Mic from "lucide-react-native/icons/mic";
+import MicOff from "lucide-react-native/icons/mic-off";
+import PhoneOff from "lucide-react-native/icons/phone-off";
+import Volume2 from "lucide-react-native/icons/volume-2";
+import Smartphone from "lucide-react-native/icons/smartphone";
+import Headphones from "lucide-react-native/icons/headphones";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { CONTROL_HEIGHTS, toolbarSlot } from "@/components/ui/control-geometry";
+import { CONTROL_HEIGHTS, resolveLayoutValue, toolbarSlot } from "@/components/ui/control-geometry";
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { isWeb } from "@/constants/platform";
@@ -48,7 +46,10 @@ import {
 import { createCallMedia, supportsCalls } from "./media";
 
 const CallContext = createContext<ConversationCallController | null>(null);
-const NATIVE_STRIP_HEIGHT = CONTROL_HEIGHTS.sm.xs + 2 * SPACING[1] + BORDER_WIDTH[1];
+const NATIVE_STRIP_HEIGHT =
+  resolveLayoutValue(CONTROL_HEIGHTS.sm, { compactLayout: true }) +
+  2 * SPACING[1] +
+  BORDER_WIDTH[1];
 const ThemedMic = withUnistyles(Mic, (theme) => ({
   color: theme.colors.foreground,
   size: theme.iconSize.md,

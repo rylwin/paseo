@@ -149,26 +149,15 @@ vi.mock("@/components/ui/pane-content-toolbar", () => ({
     />
   ),
 }));
-vi.mock("lucide-react-native", () => {
-  const Icon = () => <span />;
-  return {
-    Phone: Icon,
-    PhoneOff: Icon,
-    PhoneOutgoing: Icon,
-    Mic: Icon,
-    MicOff: Icon,
-    Minus: Icon,
-    Maximize2: Icon,
-    Info: Icon,
-    CheckCircle2: Icon,
-    AlertTriangle: Icon,
-    CircleAlert: Icon,
-    XCircle: Icon,
-    Volume2: Icon,
-    Smartphone: Icon,
-    Headphones: Icon,
-  };
-});
+const { Icon } = vi.hoisted(() => ({ Icon: () => <span /> }));
+vi.mock("lucide-react-native/icons/phone", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/phone-off", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/phone-outgoing", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/mic", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/mic-off", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/volume-2", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/smartphone", () => ({ default: Icon }));
+vi.mock("lucide-react-native/icons/headphones", () => ({ default: Icon }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 import { ConversationCallAction, ConversationCallProvider } from "./context";

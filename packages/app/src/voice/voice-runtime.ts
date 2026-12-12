@@ -912,7 +912,7 @@ export function createVoiceRuntime(deps: VoiceRuntimeDeps): VoiceRuntime {
       return (
         state.snapshot.isVoiceMode &&
         state.snapshot.activeServerId === serverId &&
-        state.snapshot.activeAgentId === agentId
+        (state.snapshot.activeAgentId === agentId || draftSession?.draftId === agentId)
       );
     },
 
@@ -953,6 +953,7 @@ export function createVoiceRuntime(deps: VoiceRuntimeDeps): VoiceRuntime {
       }
 
       if (text.trim()) {
+        commitDraftSession();
         state.turnInProgress = true;
         patchSnapshot((prev) => ({ ...prev, phase: "waiting" }));
         reconcileCue();
@@ -996,6 +997,7 @@ export function createVoiceRuntime(deps: VoiceRuntimeDeps): VoiceRuntime {
       }
 
       if (eventType === "turn_started") {
+        commitDraftSession();
         state.turnInProgress = true;
         if (state.snapshot.phase !== "playing") {
           patchSnapshot((prev) => ({ ...prev, phase: "waiting" }));

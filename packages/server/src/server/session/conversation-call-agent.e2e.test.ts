@@ -320,7 +320,9 @@ test("binds only an eligible live Pi under the caller's current workspace author
     await expect(unaccepted).rejects.toThrow();
     expect(host.daemon.agentManager.hasInFlightRun(pi.id)).toBe(false);
     expect(
-      host.daemon.agentManager.getTimeline(pi.id).filter((item) => item.type === "user_message"),
+      (await host.daemon.agentManager.getTimeline(pi.id)).filter(
+        (item) => item.type === "user_message",
+      ),
     ).toEqual([{ type: "user_message", text: "First question" }]);
     expect(
       await bound.request("Respond with exactly: Actual Pi answer", new AbortController().signal),

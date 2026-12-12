@@ -4,7 +4,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
-import { EditingTextInput } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
 import { BrowserLiveCall, initialLiveCall } from "./browser-live-call.web";
 
 const variants: Record<string, StatusBadgeVariant> = {
@@ -85,14 +85,14 @@ export function LiveCallPanel() {
             files when you ask. Other sessions are not accessible.
           </Text>
           {!active ? (
-            <EditingTextInput
+            <FormTextInput
               accessibilityLabel="Trial access token"
               placeholder={token ? "Trial token loaded" : "Paste the scoped trial token"}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
               onChangeText={setToken}
-              style={styles.input}
+              frameStyle={styles.input}
             />
           ) : null}
           <Text style={styles.body} accessibilityLiveRegion="polite">
@@ -165,13 +165,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   input: {
     minHeight: 48,
-    paddingHorizontal: theme.spacing[3],
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.lg,
-    color: theme.colors.foreground,
-    backgroundColor: theme.colors.surface0,
-    fontSize: theme.fontSize.content,
   },
   controls: { flexDirection: "row", gap: theme.spacing[2], flexWrap: "wrap" },
   touch: { minHeight: 48, minWidth: 48 },

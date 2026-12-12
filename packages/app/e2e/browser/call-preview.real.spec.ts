@@ -47,7 +47,7 @@ test("static preview stays mounted on desktop and mobile for 35 seconds", async 
           const pathname = new URL(socket.url()).pathname;
           if (pathname === "/hot" || pathname === "/message") devSockets.push(pathname);
         });
-        const response = await page.goto(`${preview}/open-project?preview=stable-static-2`);
+        const response = await page.goto(`${preview}/new?preview=stable-static-2`);
         expect(response?.headers()["x-paseo-call-preview"]).toBe("static");
         await expect(page.getByText("GPT-Live call", { exact: true })).toBeVisible({
           timeout: 30000,
@@ -74,7 +74,7 @@ test("static preview stays mounted on desktop and mobile for 35 seconds", async 
 test("denied microphone permission stays visible and permits retry", async ({ browser }) => {
   const context = await browser.newContext({ permissions: [] });
   const page = await context.newPage();
-  await page.goto(`${preview}/open-project`);
+  await page.goto(`${preview}/new`);
   await expect(page.getByText("GPT-Live call", { exact: true })).toBeVisible({ timeout: 30000 });
   await page
     .getByRole("textbox", { name: "Trial access token" })
@@ -88,7 +88,7 @@ test("denied microphone permission stays visible and permits retry", async ({ br
 test("invalid access token ends microphone and offers retry", async ({ browser }) => {
   const context = await browser.newContext({ permissions: ["microphone"] });
   const page = await context.newPage();
-  await page.goto(`${preview}/open-project`);
+  await page.goto(`${preview}/new`);
   await expect(page.getByText("GPT-Live call", { exact: true })).toBeVisible({ timeout: 30000 });
   await page.getByRole("textbox", { name: "Trial access token" }).fill("wrong-token");
   await page.getByRole("button", { name: "Start call", exact: true }).click();
@@ -106,7 +106,7 @@ test("invalid access token ends microphone and offers retry", async ({ browser }
 test("ending during connection cannot become connected later", async ({ browser }) => {
   const context = await browser.newContext({ permissions: ["microphone"] });
   const page = await context.newPage();
-  await page.goto(`${preview}/open-project`);
+  await page.goto(`${preview}/new`);
   await expect(page.getByText("GPT-Live call", { exact: true })).toBeVisible({ timeout: 30000 });
   await page
     .getByRole("textbox", { name: "Trial access token" })
@@ -130,7 +130,7 @@ test("natural coding question reaches bound Pi and returns its fresh answer and 
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
-  await page.goto(`${preview}/open-project`);
+  await page.goto(`${preview}/new`);
   await expect(page.getByText("GPT-Live call", { exact: true })).toBeVisible({ timeout: 30000 });
   await page
     .getByRole("textbox", { name: "Trial access token" })

@@ -1995,6 +1995,10 @@ function AgentComposer({
 /** A workspace tab's composer: `/exit` and `/clear` close or retarget the tab. */
 function PaneAgentComposer(props: AgentComposerProps) {
   const { agentId, serverId, cwd } = props;
+  const conversationCallAction = useMemo(
+    () => <ConversationCallAction serverId={serverId} agentId={agentId} />,
+    [serverId, agentId],
+  );
   const isCompactFormFactor = useIsCompactFormFactor();
   const { workspace, tabId, commands } = usePaneContext();
   const { retargetCurrentTab } = commands;
@@ -2065,7 +2069,7 @@ function PaneAgentComposer(props: AgentComposerProps) {
       onClientSlashCommand={handleClientSlashCommand}
       attachmentScopeKeys={attachmentScopeKeys}
       onOpenWorkspaceAttachment={handleOpenWorkspaceAttachment}
-      conversationCallAction={<ConversationCallAction serverId={serverId} agentId={agentId} />}
+      conversationCallAction={conversationCallAction}
       autoFocus
     />
   );

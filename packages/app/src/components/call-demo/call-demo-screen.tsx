@@ -3,7 +3,8 @@ import { KeyboardAvoidingView, ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
-import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
+import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { CallPanel } from "./call-panel";
 import { LiveCallPanel } from "./live-call-panel";
 import {
@@ -116,9 +117,9 @@ function SimulatedCallDemoScreen() {
               </View>
             </ScrollView>
             <View style={styles.composer}>
-              <EditingTextInput
+              <FormTextInput
                 ref={input}
-                style={styles.input}
+                frameStyle={styles.input}
                 accessibilityLabel="Local demo chat message"
                 placeholder="Write a local demo message"
                 onChangeText={setDraft}
@@ -218,12 +219,5 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minWidth: 0,
     minHeight: 48,
-    color: theme.colors.foreground,
-    backgroundColor: theme.colors.surface1,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.lg,
-    paddingHorizontal: theme.spacing[3],
-    fontSize: theme.fontSize.content,
   },
 }));
