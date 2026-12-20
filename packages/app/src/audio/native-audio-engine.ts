@@ -102,6 +102,7 @@ export function createNativeAudioEngine(
     closing?: Promise<void>;
   }
   let capture: Capture | null = null;
+  let stopGeneration = 0;
 
   const refs: {
     initialized: boolean;
@@ -331,10 +332,15 @@ export function createNativeAudioEngine(
     },
 
     async startCapture() {
-      while (capture?.closing && !refs.destroyed) {
-        await capture.closing;
+      const generation = stopGeneration;
+      let closing = capture?.closing;
+      while (closing) {
+        if (refs.destroyed || generation !== stopGeneration) break;
+        await closing;
+        closing = capture?.closing;
       }
       if (refs.destroyed) throw new Error("Audio engine destroyed");
+      if (generation !== stopGeneration) throw new Error("Capture cancelled");
       if (refs.captureActive) return;
 
       if (!capture) {
@@ -357,6 +363,7 @@ export function createNativeAudioEngine(
     },
 
     async stopCapture() {
+      stopGeneration++;
       const closing = capture && closeCapture(capture, "Capture cancelled");
       refs.muted = false;
       callbacks.onVolumeLevel(0);

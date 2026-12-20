@@ -4645,10 +4645,10 @@ describe("PiRpcAgentClient", () => {
           }),
         ),
       ).rejects.toMatchObject({
-      code: "tool_policy_unsupported",
-      provider: "pi",
-      message: "Pi exact MCP preapproval requires built-in MCP support",
-    });
+        code: "tool_policy_unsupported",
+        provider: "pi",
+        message: "Pi exact MCP preapproval requires built-in MCP support",
+      });
       expect(pi.recordedLaunches).toHaveLength(1);
       expect(pi.recordedLaunches[0]!.mcpConfigPath).toBeUndefined();
       expect(pi.latestSession().closeCalls).toBe(1);
@@ -4684,7 +4684,7 @@ describe("PiRpcAgentClient", () => {
       provider: "pi",
       message: "Pi exact MCP preapproval requires built-in MCP support",
     });
-    expect(pi.recordedLaunches.map((launch) => launch.mcpConfigPath)).toEqual([
+    expect(pi.recordedLaunches.map((record) => record.mcpConfigPath)).toEqual([
       undefined,
       expect.any(String),
       undefined,

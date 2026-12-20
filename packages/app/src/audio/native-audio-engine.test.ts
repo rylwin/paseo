@@ -226,15 +226,20 @@ test.each([
     await opening.entered;
     await expect(contender.initialize()).rejects.toThrow("Microphone is in use");
 
-    const rejected = expect(started).rejects.toThrow(error);
-    const ending = engine[action]();
-    await expect(contender.startCapture()).rejects.toThrow("Microphone is in use");
+    const settled: string[] = [];
+    const rejected = expect(started)
+      .rejects.toThrow(error)
+      .then(() => settled.push("start"));
+    const ending = engine[action]().then(() => settled.push(action));
+    await expect(contender.initialize()).rejects.toThrow("Microphone is in use");
+    expect(settled).toEqual([]);
     expect(fake.calls.tearDown).toBe(0);
     opening.finish();
 
     await closing.entered;
     expect(fake.isRecording()).toBe(true);
     await expect(contender.startCapture()).rejects.toThrow("Microphone is in use");
+    expect(settled).toEqual([]);
     expect(fake.calls.tearDown).toBe(0);
     closing.finish();
     await ending;
@@ -280,6 +285,28 @@ test("destroy waits for an active capture's pending close before teardown or own
   expect(fake.calls.tearDown).toBe(1);
   await contender.startCapture();
   await contender.destroy();
+});
+
+test("stop cancels a restart waiting for the previous native close", async () => {
+  const fake = fakeTwoWayAudio();
+  const engine = createNativeAudioEngine(
+    { ...deps(fake.native), microphoneOwner: createMicrophoneOwner() },
+    recordingCallbacks,
+  );
+  const { toggleRecording } = fake.native;
+  const closing = holdTransition(() => toggleRecording(false));
+  fake.native.toggleRecording = (value) => (value ? toggleRecording(true) : closing.run());
+
+  await engine.startCapture();
+  const stopping = engine.stopCapture();
+  await closing.entered;
+  const restarting = expect(engine.startCapture()).rejects.toThrow("Capture cancelled");
+  const stoppingAgain = engine.stopCapture();
+  closing.finish();
+  await Promise.all([stopping, restarting, stoppingAgain]);
+
+  expect(fake.isRecording()).toBe(false);
+  await engine.destroy();
 });
 
 test("concurrent starts share one async native open and preserve its failure for both callers", async () => {

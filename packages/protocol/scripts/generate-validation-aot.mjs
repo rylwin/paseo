@@ -101,7 +101,11 @@ const content = [
   "",
 ].join("\n");
 const sessionMessageValidators = [
-  "export const SessionOutboundMessageValidators = {",
+  // Name each imported validator by value so declaration emit need not name the
+  // compiler's private __CompiledSchema type from another module.
+  "export const SessionOutboundMessageValidators: {",
+  ...sessionTags.map((tag, index) => `  ${JSON.stringify(tag)}: typeof ${sessionExport(index)};`),
+  "} = {",
   ...sessionTags.map((tag, index) => `  ${JSON.stringify(tag)}: ${sessionExport(index)},`),
   "};",
   "",
