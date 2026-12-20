@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceCommand } from "./index.js";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import { render } from "../../output/index.js";
+import { renderAsync } from "../../output/index.js";
 import { runRestoreCommandWithDeps } from "./restore.js";
 
 const daemonTarget = { kind: "endpoint" as const, host: "example.test:12345" };
@@ -46,7 +46,7 @@ describe("workspace restore", () => {
       type: "single",
       data: { workspaceId: "ws-original", status: "restored" },
     });
-    expect(JSON.parse(render(result, { format: "json" }))).toEqual({
+    expect(JSON.parse(await renderAsync(result, { format: "json" }))).toEqual({
       workspaceId: "ws-original",
       status: "restored",
     });
