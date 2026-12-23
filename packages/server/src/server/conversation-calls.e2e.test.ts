@@ -3,7 +3,7 @@ import { hash } from "bcryptjs";
 import { createTestPaseoDaemon } from "./test-utils/paseo-daemon.js";
 import { DaemonClient } from "./test-utils/daemon-client.js";
 
-test("the real authenticated endpoint rejects unknown and wrong-provider targets before provider launch", async () => {
+test("the real authenticated endpoint rejects unknown targets before provider launch", async () => {
   const daemon = await createTestPaseoDaemon({
     mcpEnabled: false,
     conversationCallCodexBinary: process.execPath,
@@ -18,11 +18,7 @@ test("the real authenticated endpoint rejects unknown and wrong-provider targets
     expect(client.getLastServerInfoMessage()?.features?.conversationCalls).toBe(true);
     await expect(
       client.startConversationCall({ callId: "missing", agentId: "unknown", sdp: "offer" }),
-    ).rejects.toThrow("eligible live Pi");
-    const codex = await client.createAgent({ provider: "codex", cwd: daemon.paseoHome });
-    await expect(
-      client.startConversationCall({ callId: "wrong-provider", agentId: codex.id, sdp: "offer" }),
-    ).rejects.toThrow("eligible live Pi");
+    ).rejects.toThrow("eligible live agent");
   } finally {
     await client.close();
     await daemon.close();

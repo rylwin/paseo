@@ -75,7 +75,7 @@ vi.mock("@/stores/session-store", () => ({
         host: {
           agents: new Map([
             ["pi", { provider: "pi", title: boundary.title }],
-            ["other", { provider: "pi", title: "Other agent" }],
+            ["other", { provider: "codex", title: "Other agent" }],
           ]),
         },
       },
@@ -233,7 +233,7 @@ test("second composer press cancels connecting and ignores a late answer", async
   expect(boundary.end).toHaveBeenCalledTimes(1);
   expect(boundary.answer).not.toHaveBeenCalled();
   expect(phone().getAttribute("aria-selected")).toBe("false");
-  expect(phone().getAttribute("aria-label")).toBe("Call this Pi agent with GPT-Live");
+  expect(phone().getAttribute("aria-label")).toBe("Call this agent with GPT-Live");
 });
 
 test("connected composer stays selected, cannot retarget, and ends only the captured call", async () => {
@@ -362,7 +362,7 @@ test("Android keeps the active strip but ends silently with an idle composer", a
   expect(container.textContent).not.toContain("Call ended");
   expect(container.textContent).not.toContain("Call again");
   expect(phone().getAttribute("aria-selected")).toBe("false");
-  expect(phone().getAttribute("aria-label")).toBe("Call this Pi agent with GPT-Live");
+  expect(phone().getAttribute("aria-label")).toBe("Call this agent with GPT-Live");
 });
 
 test("Android connected call hangup removes the strip without an ended notice", async () => {
@@ -565,4 +565,11 @@ test("disconnected and voice-mode conflicts disable starting on web and native",
   boundary.native = true;
   render();
   expect(phone().disabled).toBe(true);
+});
+
+test("non-Pi agents can start a call", async () => {
+  render("other");
+  expect(phone().getAttribute("aria-label")).toBe("Call this agent with GPT-Live");
+  await click();
+  expect(boundary.start).toHaveBeenCalledTimes(1);
 });

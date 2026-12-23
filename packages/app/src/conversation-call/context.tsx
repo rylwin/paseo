@@ -286,9 +286,6 @@ export function ConversationCallAction({
   );
   const client = useHostRuntimeClient(serverId);
   const connected = useHostRuntimeIsConnected(serverId);
-  const provider = useSessionStore(
-    (state) => state.sessions[serverId]?.agents.get(agentId)?.provider,
-  );
   const title = useSessionStore((state) => state.sessions[serverId]?.agents.get(agentId)?.title);
   const { t } = useTranslation();
   const voice = useVoiceOptional();
@@ -309,8 +306,8 @@ export function ConversationCallAction({
     const target: CallTarget = { serverId, agentId, label: title || t("agentList.fallbackTitle") };
     void controller.start(target, signaling(client));
   }, [agentId, client, controller, isTarget, serverId, title, t]);
-  if (!supportsCalls || provider !== "pi") return null;
-  let label = "Call this Pi agent with GPT-Live";
+  if (!supportsCalls) return null;
+  let label = "Call this agent with GPT-Live";
   let icon = phoneIcon;
   if (isTarget) {
     label = snapshot.phase === "connecting" ? "Cancel call" : "End call";

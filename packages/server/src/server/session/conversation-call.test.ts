@@ -60,7 +60,7 @@ function fixture(
       };
     },
     resolveAgent: async (id) => {
-      if (!allowed || id !== "pi") throw new Error("Target is not an eligible live Pi agent");
+      if (!allowed || id !== "pi") throw new Error("Target is not an eligible live agent");
       return agent;
     },
     createProvider: (options) => {
@@ -156,10 +156,10 @@ test("revalidates permission and target eligibility before each delegated operat
   expect(await f.bound.agent.request("question", f.bound.signal)).toBe("Pi replied: question");
   f.revoke();
   await expect(f.bound.agent.request("write files", f.bound.signal)).rejects.toThrow(
-    "eligible live Pi",
+    "eligible live agent",
   );
-  await expect(f.bound.agent.status(f.bound.signal)).rejects.toThrow("eligible live Pi");
-  await expect(f.bound.agent.history({}, f.bound.signal)).rejects.toThrow("eligible live Pi");
+  await expect(f.bound.agent.status(f.bound.signal)).rejects.toThrow("eligible live agent");
+  await expect(f.bound.agent.history({}, f.bound.signal)).rejects.toThrow("eligible live agent");
   await f.delivery.close();
 });
 
@@ -337,7 +337,7 @@ test("ten minutes without conversation releases the provider without agent contr
 
 test("rejects an invalid target before starting the provider", async () => {
   const f = fixture();
-  await expect(f.start("unknown")).rejects.toThrow("eligible live Pi");
+  await expect(f.start("unknown")).rejects.toThrow("eligible live agent");
   expect(f.starts).toEqual([]);
   await f.delivery.close();
 });

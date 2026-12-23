@@ -260,7 +260,7 @@ test("reads an existing answer while a real Pi request observation remains pendi
   }
 });
 
-test("binds only an eligible live Pi under the caller's current workspace authority", async () => {
+test("binds any eligible live agent under the caller's current workspace authority", async () => {
   const host = await createTestPaseoDaemon({
     mcpEnabled: false,
     agentClients: { pi: createTestAgentClient("pi"), codex: createTestAgentClient("codex") },
@@ -279,9 +279,9 @@ test("binds only an eligible live Pi under the caller's current workspace author
   try {
     await client.connect();
     await client.fetchAgents({ subscribe: {} });
-    await expect(resolve("missing")).rejects.toThrow("eligible live Pi");
+    await expect(resolve("missing")).rejects.toThrow("eligible live agent");
     const codex = await client.createAgent({ provider: "codex", cwd: host.paseoHome });
-    await expect(resolve(codex.id)).rejects.toThrow("eligible live Pi");
+    expect((await resolve(codex.id)).cwd).toBe(host.paseoHome);
     const pi = await client.createAgent({
       provider: "pi",
       cwd: host.paseoHome,
@@ -397,8 +397,8 @@ test("binds only an eligible live Pi under the caller's current workspace author
     await expect(resolve(pi.id)).rejects.toThrow("workspace authority");
     allowed = true;
     await client.archiveAgent(pi.id);
-    await expect(bound.history({}, signal)).rejects.toThrow("eligible live Pi");
-    await expect(resolve(pi.id)).rejects.toThrow("eligible live Pi");
+    await expect(bound.history({}, signal)).rejects.toThrow("eligible live agent");
+    await expect(resolve(pi.id)).rejects.toThrow("eligible live agent");
   } finally {
     await client.close();
     await host.close();

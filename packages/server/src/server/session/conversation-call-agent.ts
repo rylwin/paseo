@@ -22,14 +22,13 @@ export async function resolveCallAgent(dependencies: Dependencies): Promise<Call
   const record = await agentStorage.get(agentId);
   const eligible =
     agent &&
-    agent.provider === "pi" &&
     agent.lifecycle !== "closed" &&
     agent.lifecycle !== "initializing" &&
     !agent.internal &&
     !agent.owner &&
     record &&
     !record.archivedAt;
-  if (!eligible || !agent) throw new Error("Target is not an eligible live Pi agent");
+  if (!eligible || !agent) throw new Error("Target is not an eligible live agent");
   return {
     title: agent.config.title ?? agentId,
     cwd: agent.cwd,
