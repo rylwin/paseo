@@ -926,7 +926,7 @@ test("starts v3 WebRTC with native delegation acknowledgment and discovers the c
   expect(rpc.disposed).toBe(1);
 });
 
-test("Voice and control accept direct coding conversation with evidence-based first-person presentation", async () => {
+test("Voice and control accept direct requests with evidence-based first-person presentation", async () => {
   const f = briefingFixture();
   await f.call.start("offer");
   const realtime = f.rpc.requests.find((r) => r.method === "thread/realtime/start")!.params as {
@@ -936,7 +936,7 @@ test("Voice and control accept direct coding conversation with evidence-based fi
   const interaction = realtime.initialItems[1]!;
   expect(interaction.role).toBe("developer");
   for (const policy of [
-    /coding questions and instructions directly/i,
+    /questions and requests directly/i,
     /without.*ask Pi.*ask the agent/i,
     /first person/i,
     /do not routinely narrate.*handoffs/i,
@@ -961,6 +961,7 @@ test("Voice and control accept direct coding conversation with evidence-based fi
     developerInstructions: string;
   };
   expect(thread.developerInstructions).toContain(interaction.text);
+  expect(thread.developerInstructions).not.toMatch(/coding call|coding target|coding question/i);
   expect(interaction.text).not.toContain('"messages"');
   expect(realtime).not.toHaveProperty("prompt");
   expect(realtime).toMatchObject({ delegationAckFiller: true, includeStartupContext: false });
